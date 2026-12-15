@@ -1,0 +1,2117 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LEDGER SUS: Chibi Accounting Mystery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-pastel: #FFF5F9;
+      --pink-primary: #FF70A6;
+      --purple-primary: #9B5DE5;
+      --mint-primary: #00F5D4;
+      --yellow-primary: #FEE440;
+      --blue-primary: #00BBF9;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #FFE6F2 0%, #E8F4FF 50%, #F3E8FF 100%);
+      color: #332940;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Custom Animations */
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 112, 166, 0.5); }
+      50% { box-shadow: 0 0 0 12px rgba(255, 112, 166, 0); }
+    }
+
+    @keyframes shakeAlarm {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-6deg); }
+      40% { transform: rotate(6deg); }
+      60% { transform: rotate(-4deg); }
+      80% { transform: rotate(4deg); }
+    }
+
+    .animate-float {
+      animation: floatY 3s ease-in-out infinite;
+    }
+
+    .animate-pulse-glow {
+      animation: pulseGlow 2s infinite;
+    }
+
+    .animate-alarm {
+      animation: shakeAlarm 0.5s ease-in-out infinite;
+    }
+
+    /* Kawaii Card & Button Styles */
+    .kawaii-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 3px solid #FFD1E6;
+      border-radius: 24px;
+      box-shadow: 0 10px 25px rgba(155, 93, 229, 0.12);
+    }
+
+    .kawaii-btn {
+      transition: all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border-bottom-width: 4px;
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    .kawaii-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    .kawaii-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+      border-bottom-width: 2px;
+    }
+
+    .kawaii-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FFF0F6;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #FF99C8;
+      border-radius: 10px;
+    }
+
+    /* Canvas Container */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 20px;
+      cursor: crosshair;
+    }
+
+    /* Virtual Joystick */
+    #joystickZone {
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      border: 3px dashed #FF70A6;
+      position: relative;
+      touch-action: none;
+    }
+    #joystickKnob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #FF70A6, #9B5DE5);
+      border: 3px solid white;
+      box-shadow: 0 4px 12px rgba(155, 93, 229, 0.4);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner (No alert() used!) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. LOBBY & CHARACTER CUSTOMIZATION SCREEN                 -->
+  <!-- ========================================================= -->
+  <div id="lobbyScreen" class="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 max-w-6xl mx-auto w-full">
+    <!-- Top Header -->
+    <div class="w-full flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-3">
+        <div id="customLogoWrapper" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-pink-400 to-purple-500 flex items-center justify-center text-white text-2xl shadow-md animate-float overflow-hidden border-2 border-white shrink-0">
+          <span id="defaultLogoEmoji">📒</span>
+          <img id="customLogoImg" src="" alt="Logo Game" class="hidden w-full h-full object-cover" onerror="handleLogoLoadError()" />
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="mainGameTitleDisplay" class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-pink-500 via-purple-500 to-sky-500 bg-clip-text text-transparent">
+              LEDGER SUS
+            </h1>
+            <span id="customClassBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-yellow-300 text-purple-900 border border-yellow-500">
+              EDISI AKUNTANSI
+            </span>
+          </div>
+          <p id="mainGameSubtitleDisplay" class="text-xs sm:text-sm text-purple-700 font-semibold">
+            Chibi Accounting Mystery • SMA / SMK / Mahasiswa
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openQrInviteModal()" class="kawaii-btn px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-500 border-sky-600 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow">
+          <span>📲</span> QR Pemain
+        </button>
+        <button onclick="openAdminAuthModal()" class="kawaii-btn px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 border-purple-900 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow">
+          <span>🔐</span> Akses Pembuat
+        </button>
+        <button onclick="openHandbook()" class="kawaii-btn px-3 py-2 rounded-xl bg-amber-300 hover:bg-amber-400 border-amber-500 text-amber-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow">
+          <span>📘</span> Buku Saku
+        </button>
+        <button id="soundToggleLobby" onclick="toggleSound()" class="kawaii-btn p-2.5 rounded-xl bg-white hover:bg-pink-50 border-pink-300 text-pink-600 font-bold text-sm shadow" title="Suara Efek">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Grid: Left (Chibi Customizer) | Right (Mode & Settings) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full">
+      
+      <!-- Left Panel: Chibi Studio (5 Cols) -->
+      <div class="lg:col-span-5 kawaii-card p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-lg font-bold text-purple-800 flex items-center gap-2">
+              <span>🎀</span> Studio Karakter Chibi
+            </h2>
+            <button onclick="randomizeChibi()" class="text-xs font-bold px-3 py-1.5 rounded-full bg-purple-100 hover:bg-purple-200 text-purple-700 transition">
+              🎲 Acak Lucu
+            </button>
+          </div>
+
+          <!-- Live Chibi Preview Box -->
+          <div class="relative bg-gradient-to-b from-sky-100 via-pink-50 to-purple-100 rounded-2xl p-4 border-2 border-dashed border-pink-300 flex flex-col items-center justify-center mb-4">
+            <span id="previewBadge" class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/90 text-pink-600 shadow-sm">
+              Chibi Boba
+            </span>
+            <canvas id="chibiPreviewCanvas" width="160" height="160" class="w-36 h-36"></canvas>
+            <input id="playerNameInput" type="text" maxlength="16" value="Akuntan Gemoy" placeholder="Nama kamu..."
+              class="mt-2 w-4/5 text-center font-bold text-purple-900 bg-white/90 border-2 border-pink-300 focus:border-purple-500 rounded-xl px-3 py-1.5 text-sm outline-none shadow-sm" />
+            
+            <!-- Registered Group Selector for Players -->
+            <div class="w-4/5 mt-2">
+              <label class="block text-[11px] font-extrabold text-purple-800 mb-1 text-center">🏷️ Pilih Kelompok Terdaftar:</label>
+              <select id="playerGroupSelect" onchange="onPlayerSelectGroup(this.value)"
+                class="w-full text-center font-bold text-xs text-purple-950 bg-amber-50 border-2 border-amber-300 focus:border-pink-500 rounded-xl px-2.5 py-1.5 outline-none shadow-sm">
+                <!-- Populated by admin groups -->
+              </select>
+            </div>
+          </div>
+
+          <!-- Character Species Selector (12 Chibi Characters) -->
+          <div class="mb-3">
+            <label class="block text-xs font-bold text-purple-700 mb-1.5">1. Pilih 12 Karakter Chibi Cute:</label>
+            <div id="speciesGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-32 overflow-y-auto p-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Color Palette -->
+          <div class="mb-3">
+            <label class="block text-xs font-bold text-purple-700 mb-1.5">2. Warna Kostum Pastel / Y2K:</label>
+            <div id="colorGrid" class="flex flex-wrap gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Accessory Selector -->
+          <div>
+            <label class="block text-xs font-bold text-purple-700 mb-1.5">3. Aksesori Kepala:</label>
+            <div id="accessoryGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel: Game Modes & Settings (7 Cols) -->
+      <div class="lg:col-span-7 kawaii-card p-5 flex flex-col justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-purple-800 mb-3 flex items-center gap-2">
+            <span>🎮</span> Pilih Mode Bermain
+          </h2>
+
+          <!-- Mode Tabs -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+            <button onclick="selectGameMode('solo')" id="modeBtn-solo"
+              class="mode-tab p-3 rounded-2xl border-2 text-left transition bg-pink-50 border-pink-500 shadow-sm">
+              <div class="text-xl mb-1">🧑‍💻🤖</div>
+              <div class="font-display font-bold text-sm text-purple-900">Mode Individu</div>
+              <div class="text-xs text-purple-600">Solo vs 6 Bot Chibi AI Cerdas</div>
+            </button>
+
+            <button onclick="selectGameMode('passplay')" id="modeBtn-passplay"
+              class="mode-tab p-3 rounded-2xl border-2 text-left transition bg-white border-purple-200 hover:border-pink-300">
+              <div class="text-xl mb-1">👯‍♀️📱</div>
+              <div class="font-display font-bold text-sm text-purple-900">Berkelompok (1 HP/PC)</div>
+              <div class="text-xs text-purple-600">Pass & Play Rahasia 2-4 Teman</div>
+            </button>
+
+            <button onclick="selectGameMode('classroom')" id="modeBtn-classroom"
+              class="mode-tab p-3 rounded-2xl border-2 text-left transition bg-white border-purple-200 hover:border-pink-300">
+              <div class="text-xl mb-1">🏫🏆</div>
+              <div class="font-display font-bold text-sm text-purple-900">Mode Tim Kelas</div>
+              <div class="text-xs text-purple-600">Lomba Kelompok & Diskusi Kode</div>
+            </button>
+          </div>
+
+          <!-- Dynamic Mode Configuration Panel -->
+          <div id="modeConfigPanel" class="bg-purple-50/80 border-2 border-purple-200 rounded-2xl p-4 mb-4">
+            <!-- Populated by JS depending on mode -->
+          </div>
+
+          <!-- Difficulty & Topic Focus -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div class="bg-white p-3 rounded-2xl border-2 border-pink-200">
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-bold text-pink-600">🎓 Tingkat Materi Akuntansi:</label>
+                <span id="difficultyLockBadge" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">🔒 Dikunci Pembuat</span>
+              </div>
+              <select id="difficultySelect" class="w-full text-sm font-bold text-purple-900 bg-pink-50 rounded-xl px-3 py-2 border border-pink-300 outline-none disabled:opacity-70 disabled:cursor-not-allowed">
+                <option value="dasar">SMA / SMK Kelas X (Konsep Dasar & Debit/Kredit)</option>
+                <option value="menengah" selected>SMK Akuntansi / Mahasiswa Pengantar (Jurnal & Laporan)</option>
+                <option value="audit">Tantangan Auditor (Analisis Salah Saji & Penyesuaian)</option>
+              </select>
+            </div>
+
+            <div class="bg-white p-3 rounded-2xl border-2 border-sky-200">
+              <label class="block text-xs font-bold text-sky-600 mb-1">🕹️ Multi-Kontrol Aktif:</label>
+              <div class="flex flex-wrap gap-1.5 text-xs font-bold text-slate-700 mt-1">
+                <span class="px-2 py-1 rounded-lg bg-sky-100 text-sky-800">⌨️ WASD/Panah</span>
+                <span class="px-2 py-1 rounded-lg bg-pink-100 text-pink-800">🖱️ Klik Peta</span>
+                <span class="px-2 py-1 rounded-lg bg-purple-100 text-purple-800">📱 Joystick</span>
+                <span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800">🎙️ Suara ID</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Start Game CTA -->
+        <button onclick="startGame()" class="kawaii-btn w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 hover:from-pink-600 hover:to-indigo-600 border-purple-800 text-white font-bold text-lg sm:text-xl shadow-lg flex items-center justify-center gap-3 animate-pulse-glow">
+          <span>🚀</span> MULAI MISI AKUNTANSI SEKARANG!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. SECRET ROLE REVEAL OVERLAY (AMONG US STYLE)            -->
+  <!-- ========================================================= -->
+  <div id="roleRevealOverlay" class="fixed inset-0 z-40 hidden bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+    <div id="roleRevealCard" class="kawaii-card max-w-md w-full p-6 sm:p-8 border-4 transform transition-all">
+      <div id="rolePlayerTag" class="inline-block px-4 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-purple-100 text-purple-800 mb-3">
+        Giliran Pemain 1
+      </div>
+      <div class="flex justify-center my-3">
+        <canvas id="roleRevealCanvas" width="150" height="150" class="w-36 h-36"></canvas>
+      </div>
+      <h2 id="roleTitleText" class="text-2xl sm:text-3xl font-extrabold mb-2">
+        AKUNTAN JUJUR
+      </h2>
+      <p id="roleDescText" class="text-sm text-slate-700 font-semibold mb-6 leading-relaxed">
+        Selesaikan semua tugas pembukuan akuntansi dengan tepat dan temukan siapa Auditor Korup yang memanipulasi laporan keuangan!
+      </p>
+      <button id="roleConfirmBtn" onclick="confirmRoleReveal()" class="kawaii-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 border-teal-700 text-white font-bold text-base shadow-lg">
+        Siap Mengaudit! ✅
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. MAIN GAMEPLAY ARENA                                    -->
+  <!-- ========================================================= -->
+  <div id="gameScreen" class="hidden flex-1 flex flex-col h-screen max-h-screen overflow-hidden p-2 sm:p-3">
+    
+    <!-- Top HUD Bar -->
+    <div class="kawaii-card px-3 py-2 mb-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <!-- Left: Role & Task Progress Bar -->
+      <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+        <span id="hudRoleBadge" class="px-3 py-1 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
+          😇 AKUNTAN JUJUR
+        </span>
+        <div class="flex-1 max-w-xs">
+          <div class="flex justify-between text-[11px] font-bold text-purple-900 mb-0.5">
+            <span>Progress Laporan Keuangan</span>
+            <span id="hudTaskPercent">0%</span>
+          </div>
+          <div class="w-full h-3 bg-purple-100 rounded-full overflow-hidden border border-purple-300">
+            <div id="hudTaskBar" class="h-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Current Room & Sabotage Warning -->
+      <div class="flex items-center gap-2">
+        <div id="hudRoomTag" class="px-3 py-1 rounded-xl bg-pink-100 text-pink-800 font-bold text-xs border border-pink-300">
+          📍 Kafetaria Kampus
+        </div>
+        <div id="sabotageBanner" class="hidden px-3 py-1 rounded-xl bg-red-500 text-white font-extrabold text-xs animate-alarm flex items-center gap-1.5 shadow">
+          <span>🚨 NERACA TIDAK BALANCE!</span>
+          <span id="sabotageTimer" class="bg-white text-red-600 px-1.5 rounded">30s</span>
+        </div>
+      </div>
+
+      <!-- Right: Score, Handbook, Voice & Exit -->
+      <div class="flex items-center gap-1.5">
+        <div class="px-2.5 py-1 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-xs">
+          ⭐ <span id="hudScore">0</span>
+        </div>
+        <button id="voiceCtrlBtn" onclick="toggleVoiceControl()" class="kawaii-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 border-slate-300 text-slate-700 font-bold text-xs flex items-center gap-1" title="Kontrol Suara Bahasa Indonesia">
+          <span>🎙️</span> <span class="hidden sm:inline" id="voiceStatusText">Suara Off</span>
+        </button>
+        <button onclick="openHandbook()" class="kawaii-btn px-2.5 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-400 border-amber-500 text-amber-950 font-bold text-xs" title="Buku Saku Rumus Akuntansi">
+          📘 <span class="hidden md:inline">Rumus</span>
+        </button>
+        <button id="soundToggleGame" onclick="toggleSound()" class="kawaii-btn px-2.5 py-1.5 rounded-xl bg-white border-pink-300 text-pink-600 font-bold text-xs">
+          🔊
+        </button>
+        <button onclick="confirmExitToLobby()" class="kawaii-btn px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 border-rose-300 text-rose-700 font-bold text-xs">
+          ✖
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Playable Map & Floating Controls -->
+    <div class="relative flex-1 w-full rounded-2xl overflow-hidden border-4 border-pink-300 shadow-inner bg-slate-900">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Mini Task Checklist Floating Panel (Top Left inside Canvas) -->
+      <div id="taskChecklistPanel" class="absolute top-3 left-3 bg-white/90 backdrop-blur-md border-2 border-pink-300 rounded-2xl p-2.5 max-w-[230px] sm:max-w-[260px] shadow-md pointer-events-auto">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-extrabold text-purple-900">📋 Daftar Tugas Akuntansi:</span>
+          <button onclick="toggleTaskList()" class="text-[10px] font-bold text-pink-600 px-1.5 py-0.5 rounded bg-pink-50">Sembunyi</button>
+        </div>
+        <ul id="taskChecklistItems" class="space-y-1 text-[11px] font-bold text-slate-700">
+          <!-- Populated dynamically -->
+        </ul>
+      </div>
+
+      <!-- Mini-Map Radar (Top Right inside Canvas) -->
+      <div class="absolute top-3 right-3 bg-white/90 backdrop-blur-md border-2 border-purple-300 rounded-2xl p-1.5 shadow-md hidden sm:block">
+        <canvas id="miniMapCanvas" width="150" height="105" class="rounded-xl"></canvas>
+        <div class="text-[10px] text-center font-bold text-purple-800 mt-0.5">Peta Kantor Akuntansi</div>
+      </div>
+
+      <!-- Voice Command Feedback Pill -->
+      <div id="voiceTranscriptPill" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-emerald-600/95 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-lg border-2 border-emerald-300">
+        🎙️ Mendengarkan: "..."
+      </div>
+
+      <!-- Pass & Play Turn Banner (Only in Pass & Play mode) -->
+      <div id="passPlayTurnBanner" class="hidden absolute bottom-28 sm:bottom-6 left-1/2 -translate-x-1/2 bg-purple-900/95 text-white px-4 py-2 rounded-2xl border-2 border-pink-400 shadow-xl flex items-center gap-3 z-20">
+        <div class="text-xs">
+          <div class="text-pink-300 font-bold">Giliran Aktif:</div>
+          <div id="passPlayActiveName" class="font-display font-bold text-sm">Pemain 1</div>
+        </div>
+        <button onclick="nextPassPlayTurn()" class="kawaii-btn px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white font-bold text-xs">
+          Ganti Giliran ⏭️
+        </button>
+      </div>
+
+      <!-- Bottom Left: Virtual Joystick for Touch / Mobile -->
+      <div class="absolute bottom-4 left-4 z-20 flex items-center gap-2">
+        <div id="joystickZone" title="Geser untuk berjalan">
+          <div id="joystickKnob"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Context Action Buttons (Among Us Style) -->
+      <div class="absolute bottom-4 right-4 z-20 flex flex-wrap justify-end items-end gap-2.5 max-w-[65%]">
+        <!-- Sabotage / Eliminate Button (Only for Impostor) -->
+        <button id="btnSabotage" onclick="triggerSabotage()" class="hidden kawaii-btn px-3.5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 border-amber-800 text-white font-extrabold text-xs sm:text-sm shadow-lg flex flex-col items-center">
+          <span class="text-lg">💣</span>
+          <span>SABOTASE</span>
+        </button>
+
+        <button id="btnEliminate" onclick="triggerEliminate()" class="hidden kawaii-btn px-3.5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 border-rose-900 text-white font-extrabold text-xs sm:text-sm shadow-lg flex flex-col items-center">
+          <span class="text-lg">🔒</span>
+          <span>BEKUKAN</span>
+        </button>
+
+        <!-- Report Suspicious Ledger Button -->
+        <button id="btnReport" onclick="triggerReport()" disabled class="kawaii-btn px-3.5 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 border-orange-800 text-white font-extrabold text-xs sm:text-sm shadow-lg flex flex-col items-center">
+          <span class="text-lg">📢</span>
+          <span>LAPOR!</span>
+        </button>
+
+        <!-- Primary Interact / Do Accounting Task / Emergency Meeting Button -->
+        <button id="btnUse" onclick="triggerPrimaryAction()" disabled class="kawaii-btn px-5 py-3.5 rounded-2xl bg-gradient-to-tr from-sky-400 to-indigo-500 hover:from-sky-500 hover:to-indigo-600 border-indigo-800 text-white font-extrabold text-sm sm:text-base shadow-xl flex flex-col items-center min-w-[105px]">
+          <span id="btnUseIcon" class="text-xl">📝</span>
+          <span id="btnUseLabel">KERJAKAN</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 4. ACCOUNTING INTERACTIVE TASK MODAL                      -->
+  <!-- ========================================================= -->
+  <div id="taskModal" class="fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="kawaii-card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 border-4 border-pink-400 relative">
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-3 border-b-2 border-pink-100 pb-3 mb-4">
+        <div>
+          <span id="taskTopicBadge" class="px-3 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-800">
+            Persamaan Dasar Akuntansi
+          </span>
+          <h3 id="taskModalTitle" class="text-xl sm:text-2xl font-bold text-purple-950 mt-1">
+            Analisis Transaksi Keuangan
+          </h3>
+        </div>
+        <button onclick="closeTaskModal()" class="w-9 h-9 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <!-- Dynamic Task Content Area -->
+      <div id="taskModalBody" class="space-y-4">
+        <!-- Injected by JS -->
+      </div>
+
+      <!-- Instant Educational Feedback Area -->
+      <div id="taskFeedbackBox" class="hidden mt-4 p-4 rounded-2xl border-2 text-sm font-bold"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 5. EMERGENCY MEETING & VOTING MODAL (AMONG US STYLE)      -->
+  <!-- ========================================================= -->
+  <div id="meetingModal" class="fixed inset-0 z-40 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="kawaii-card max-w-4xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 border-4 border-rose-400">
+      <!-- Emergency Header -->
+      <div class="bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 text-white rounded-2xl p-3.5 mb-4 flex flex-wrap items-center justify-between gap-2 shadow">
+        <div class="flex items-center gap-2.5">
+          <span class="text-3xl animate-alarm">🚨</span>
+          <div>
+            <h2 id="meetingTitle" class="text-xl sm:text-2xl font-extrabold tracking-wide">
+              RAPAT DARURAT AUDIT!
+            </h2>
+            <p id="meetingSubtitle" class="text-xs font-bold text-pink-100">
+              Diskusikan kejanggalan pembukuan & pilih siapa Auditor Korup!
+            </p>
+          </div>
+        </div>
+        <div class="bg-white/20 backdrop-blur px-3.5 py-1.5 rounded-xl font-extrabold text-sm">
+          ⏳ Waktu Voting: <span id="meetingTimerText">45</span>d
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Suspects Grid (7 Cols) -->
+        <div class="lg:col-span-7">
+          <div class="text-xs font-extrabold text-purple-900 mb-2">
+            Pilih Karakter Chibi untuk Dikeluarkan (Voting):
+          </div>
+          <div id="votingGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-3">
+            <!-- Populated by JS -->
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button id="skipVoteBtn" onclick="castVote('SKIP')" class="kawaii-btn px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 border-slate-400 text-slate-800 font-bold text-xs sm:text-sm">
+              ⏭️ Lewati Voting (Skip)
+            </button>
+            <div id="voteStatusHint" class="text-xs font-bold text-purple-700">
+              Klik kartu pemain lalu konfirmasi vote!
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Discussion Chat (5 Cols) -->
+        <div class="lg:col-span-5 bg-purple-50 rounded-2xl border-2 border-purple-200 p-3 flex flex-col h-[310px]">
+          <div class="text-xs font-extrabold text-purple-900 pb-2 border-b border-purple-200 flex items-center justify-between">
+            <span>💬 Diskusi Ruang Audit</span>
+            <span class="text-[10px] text-pink-600">Petunjuk AI & Pemain</span>
+          </div>
+          <div id="meetingChatLog" class="flex-1 overflow-y-auto space-y-2 py-2 pr-1 text-xs">
+            <!-- Chat messages -->
+          </div>
+          <form onsubmit="sendMeetingChat(event)" class="mt-2 flex gap-1.5">
+            <input id="meetingChatInput" type="text" placeholder="Tulis argumen akuntansimu..." maxlength="80"
+              class="flex-1 bg-white border-2 border-pink-300 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-purple-500" />
+            <button type="submit" class="kawaii-btn px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white font-bold text-xs">
+              Kirim
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Ejection Result Overlay inside Meeting -->
+      <div id="ejectionBanner" class="hidden mt-4 p-4 rounded-2xl bg-slate-900 text-white text-center border-2 border-yellow-400">
+        <p id="ejectionText" class="text-base sm:text-lg font-extrabold text-yellow-300"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 6. ACCOUNTING HANDBOOK MODAL (BUKU SAKU CHIBI)            -->
+  <!-- ========================================================= -->
+  <div id="handbookModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="kawaii-card max-w-2xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 border-4 border-amber-400">
+      <div class="flex items-center justify-between border-b-2 border-amber-200 pb-3 mb-4">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-amber-900 flex items-center gap-2">
+          <span>📘</span> Buku Saku Pengantar Akuntansi
+        </h2>
+        <button onclick="closeHandbook()" class="w-9 h-9 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-4 text-sm text-slate-700">
+        <div class="p-3.5 rounded-2xl bg-pink-50 border-2 border-pink-200">
+          <h3 class="font-extrabold text-pink-700 mb-1">1. Persamaan Dasar Akuntansi</h3>
+          <p class="font-extrabold text-center text-base bg-white py-2 px-3 rounded-xl border border-pink-200 text-purple-900 my-1">
+            ASET (Harta) = LIABILITAS (Utang) + EKUITAS (Modal)
+          </p>
+          <p class="text-xs mt-1">Setiap transaksi minimal memengaruhi dua akun dan harus selalu seimbang (<i>balance</i>).</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200">
+          <h3 class="font-extrabold text-sky-800 mb-1.5">2. Aturan Saldo Normal (Debit vs Kredit)</h3>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-white p-2.5 rounded-xl border border-sky-200">
+              <div class="font-extrabold text-emerald-700 mb-1">➕ Bertambah di DEBIT:</div>
+              <ul class="list-disc pl-4 space-y-0.5 font-semibold">
+                <li><b>Aset / Harta</b> (Kas, Piutang, Perlengkapan, Peralatan)</li>
+                <li><b>Beban</b> (Beban Gaji, Sewa, Listrik)</li>
+                <li><b>Prive</b> (Penarikan Pemilik)</li>
+              </ul>
+            </div>
+            <div class="bg-white p-2.5 rounded-xl border border-sky-200">
+              <div class="font-extrabold text-purple-700 mb-1">➕ Bertambah di KREDIT:</div>
+              <ul class="list-disc pl-4 space-y-0.5 font-semibold">
+                <li><b>Liabilitas / Utang</b> (Utang Usaha, Utang Bank)</li>
+                <li><b>Ekuitas / Modal</b> (Modal Pemilik)</li>
+                <li><b>Pendapatan</b> (Pendapatan Jasa, Penjualan)</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-purple-50 border-2 border-purple-200">
+          <h3 class="font-extrabold text-purple-800 mb-1">3. Laporan Keuangan Utama</h3>
+          <ul class="text-xs space-y-1.5 font-semibold">
+            <li>📊 <b>Laporan Laba Rugi:</b> Berisi <i>Pendapatan</i> dan <i>Beban</i> untuk mengetahui Laba Bersih atau Rugi Bersih.</li>
+            <li>🏛️ <b>Laporan Posisi Keuangan (Neraca):</b> Berisi posisi <i>Aset</i>, <i>Liabilitas</i>, dan <i>Ekuitas</i> pada tanggal tertentu.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 7. GAME OVER & CERTIFICATE SUMMARY MODAL                  -->
+  <!-- ========================================================= -->
+  <div id="gameOverModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="kawaii-card max-w-lg w-full p-6 text-center border-4 border-yellow-400">
+      <div id="gameOverEmoji" class="text-5xl mb-2 animate-bounce">🏆</div>
+      <h2 id="gameOverTitle" class="text-2xl sm:text-3xl font-extrabold text-purple-950 mb-1">
+        LAPORAN KEUANGAN VALID!
+      </h2>
+      <p id="gameOverSubtitle" class="text-sm font-bold text-pink-600 mb-4">
+        Tim Akuntan Jujur Berhasil Mengamankan Neraca!
+      </p>
+
+      <!-- Mini Certificate Card -->
+      <div class="bg-gradient-to-br from-amber-50 via-white to-pink-50 border-2 border-amber-300 rounded-2xl p-4 mb-5 text-left shadow-inner">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
+            🎓 Sertifikat Penyelesaian Audit Chibi
+          </div>
+          <div id="certLogoHolder" class="w-9 h-9 rounded-xl bg-pink-100 border border-pink-300 flex items-center justify-center overflow-hidden text-base">
+            📒
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <div>
+            <div id="certPlayerName" class="text-lg font-extrabold text-purple-900">Akuntan Gemoy</div>
+            <div id="certGroupName" class="text-xs font-extrabold text-pink-600">Kelompok: Kelompok 1 - Debit</div>
+            <div id="certRankBadge" class="text-xs font-bold text-emerald-700">Predikat: Junior Auditor Teladan</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-500 font-bold">Total Skor</div>
+            <div id="certScore" class="text-2xl font-extrabold text-pink-600">0</div>
+          </div>
+        </div>
+        <div id="certStats" class="mt-3 pt-2 border-t border-amber-200 text-xs font-bold text-slate-600 flex justify-between">
+          <span>Tugas Selesai: 0/5</span>
+          <span>Akurasi Akuntansi: 100%</span>
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <button onclick="backToLobbyFromGameOver()" class="kawaii-btn flex-1 py-3 rounded-2xl bg-purple-100 hover:bg-purple-200 border-purple-400 text-purple-900 font-bold text-sm">
+          🏠 Kembali ke Lobi
+        </button>
+        <button onclick="restartSameMode()" class="kawaii-btn flex-1 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-600 border-purple-800 text-white font-bold text-sm shadow">
+          🔄 Main Lagi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 8. ADMIN PIN AUTHENTICATION MODAL (CREATOR ACCESS ONLY)   -->
+  <!-- ========================================================= -->
+  <div id="adminAuthModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="kawaii-card max-w-sm w-full p-6 text-center border-4 border-purple-500">
+      <div class="w-14 h-14 rounded-2xl bg-purple-100 text-purple-700 text-3xl flex items-center justify-center mx-auto mb-3 shadow-inner">
+        🔐
+      </div>
+      <h2 class="text-xl font-extrabold text-purple-950 mb-1">Akses Khusus Pembuat</h2>
+      <p class="text-xs font-semibold text-slate-600 mb-4">
+        Masukkan PIN Pembuat untuk mengubah logo, daftar nama kelompok, soal akuntansi, dan pengaturan kunci pemain.
+      </p>
+      <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+        <input id="adminPinInput" type="password" inputmode="numeric" maxlength="10" placeholder="Masukkan PIN..."
+          class="w-full text-center tracking-widest text-lg font-extrabold bg-purple-50 border-2 border-purple-300 focus:border-pink-500 rounded-2xl px-4 py-2.5 text-purple-950 outline-none" />
+        <div id="adminPinHintText" class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+          💡 PIN Default Awal: <span class="font-extrabold">123456</span> (Dapat diubah di dalam panel)
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeAdminAuthModal()" class="kawaii-btn flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700 font-bold text-xs">
+            Batal
+          </button>
+          <button type="submit" class="kawaii-btn flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 border-purple-900 text-white font-bold text-xs">
+            Buka Panel 🔓
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 9. CREATOR / ADMIN DASHBOARD MODAL                        -->
+  <!-- ========================================================= -->
+  <div id="adminPanelModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="kawaii-card max-w-4xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 border-4 border-purple-500">
+      <!-- Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-purple-100 pb-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🛠️</span>
+          <div>
+            <h2 class="text-xl font-extrabold text-purple-950">Panel Kontrol Pembuat Game</h2>
+            <p class="text-xs font-semibold text-purple-600">Hanya pemegang PIN yang dapat mengedit konfigurasi kelas & logo ini.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openQrInviteModal()" class="kawaii-btn px-3 py-1.5 rounded-xl bg-sky-500 border-sky-700 text-white font-bold text-xs">
+            📲 Buat QR Undangan
+          </button>
+          <button onclick="closeAdminPanel()" class="w-9 h-9 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Column: Logo, Title, Lock Settings & PIN (6 Cols) -->
+        <div class="lg:col-span-6 space-y-4">
+          <!-- Custom Logo Card -->
+          <div class="p-4 rounded-2xl bg-pink-50/70 border-2 border-pink-200 space-y-2.5">
+            <h3 class="font-extrabold text-sm text-pink-700 flex items-center gap-1.5">
+              <span>🖼️</span> 1. Ganti Logo Game / Sekolah / Kampus
+            </h3>
+            <div class="flex items-center gap-3">
+              <div id="adminLogoPreviewBox" class="w-16 h-16 rounded-2xl bg-white border-2 border-pink-300 flex items-center justify-center overflow-hidden text-2xl shrink-0 shadow-sm">
+                📒
+              </div>
+              <div class="flex-1 space-y-1.5">
+                <label class="kawaii-btn inline-block cursor-pointer px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 border-pink-700 text-white font-bold text-xs">
+                  📁 Unggah File Gambar Logo
+                  <input type="file" accept="image/*" onchange="handleLogoFileUpload(event)" class="hidden" />
+                </label>
+                <button type="button" onclick="resetAdminLogo()" class="ml-1 px-2.5 py-1.5 rounded-xl bg-white border border-pink-300 text-pink-700 font-bold text-xs">
+                  Reset Default
+                </button>
+                <input id="adminLogoUrlInput" type="url" placeholder="Atau tempel URL gambar logo (https://...)"
+                  onchange="applyLogoUrlFromInput(this.value)"
+                  class="w-full bg-white border border-pink-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Game Title & Class Identity -->
+          <div class="p-4 rounded-2xl bg-purple-50/70 border-2 border-purple-200 space-y-2">
+            <h3 class="font-extrabold text-sm text-purple-800">🏷️ 2. Judul Game & Identitas Kelas</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-purple-800 mb-0.5">Judul Utama Game:</label>
+                <input id="adminTitleInput" type="text" maxlength="28" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-purple-800 mb-0.5">Label Kelas / Jurusan:</label>
+                <input id="adminBadgeInput" type="text" maxlength="24" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-purple-800 mb-0.5">Subjudul / Nama Mata Pelajaran:</label>
+              <input id="adminSubtitleInput" type="text" maxlength="55" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-1.5 text-xs font-bold" />
+            </div>
+          </div>
+
+          <!-- Player Restrictions & Security PIN -->
+          <div class="p-4 rounded-2xl bg-amber-50/80 border-2 border-amber-200 space-y-2.5">
+            <h3 class="font-extrabold text-sm text-amber-900">🔒 3. Kunci Pengaturan & Ubah PIN Pembuat</h3>
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800 bg-white p-2.5 rounded-xl border border-amber-200">
+              <input id="adminLockDifficultyChk" type="checkbox" class="w-4 h-4 accent-purple-600" />
+              <span>Kunci Tingkat Kesulitan Materi (Pemain tidak bisa mengubah level soal)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800 bg-white p-2.5 rounded-xl border border-amber-200">
+              <input id="adminRequireGroupChk" type="checkbox" class="w-4 h-4 accent-purple-600" />
+              <span>Wajibkan Pemain memilih Kelompok Terdaftar sebelum bermain</span>
+            </label>
+            <div class="flex items-center gap-2 pt-1">
+              <input id="adminNewPinInput" type="text" inputmode="numeric" maxlength="10" placeholder="PIN Baru (min 4 digit)"
+                class="flex-1 bg-white border border-amber-300 rounded-xl px-3 py-1.5 text-xs font-extrabold" />
+              <button type="button" onclick="updateCreatorPin()" class="kawaii-btn px-3 py-1.5 rounded-xl bg-amber-500 border-amber-700 text-white font-bold text-xs">
+                Simpan PIN Baru
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Manage Group Names & Custom Question (6 Cols) -->
+        <div class="lg:col-span-6 space-y-4">
+          <!-- Group List Management -->
+          <div class="p-4 rounded-2xl bg-emerald-50/80 border-2 border-emerald-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-sm text-emerald-800">👥 4. Daftar Nama Kelompok di Game</h3>
+              <span id="adminGroupCountBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">4 Kelompok</span>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="newGroupNameInput" type="text" maxlength="28" placeholder="Nama kelompok baru (mis: Kelompok 5 - Neraca)"
+                class="flex-1 bg-white border border-emerald-300 rounded-xl px-3 py-1.5 text-xs font-bold outline-none" />
+              <input id="newGroupMembersInput" type="text" maxlength="45" placeholder="Anggota (opsional)"
+                class="w-36 bg-white border border-emerald-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none" />
+              <button type="button" onclick="addAdminGroup()" class="kawaii-btn px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 border-emerald-700 text-white font-bold text-xs">
+                + Tambah
+              </button>
+            </div>
+            <div id="adminGroupListContainer" class="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Quick Add Custom Accounting Question -->
+          <div class="p-4 rounded-2xl bg-sky-50/80 border-2 border-sky-200 space-y-2">
+            <h3 class="font-extrabold text-sm text-sky-800">📝 5. Tambah Soal Akuntansi Khusus (Opsional)</h3>
+            <input id="customQStory" type="text" placeholder="Studi kasus transaksi (mis: Dibeli peralatan tunai Rp2.000.000...)"
+              class="w-full bg-white border border-sky-300 rounded-xl px-3 py-1.5 text-xs font-semibold" />
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="customQCorrect" type="text" placeholder="Jawaban Benar ✅"
+                class="bg-white border border-emerald-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" />
+              <input id="customQWrong" type="text" placeholder="Pengecoh Salah ❌"
+                class="bg-white border border-rose-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold" />
+            </div>
+            <button type="button" onclick="addCustomAccountingQuestion()" class="kawaii-btn w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-600 border-sky-700 text-white font-bold text-xs">
+              ➕ Masukkan Soal ke Dalam Game
+            </button>
+          </div>
+
+          <!-- Save All Admin Settings -->
+          <button type="button" onclick="saveAllAdminSettings()" class="kawaii-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-500 to-rose-500 border-purple-900 text-white font-extrabold text-sm shadow-lg">
+            💾 SIMPAN & TERAPKAN KE GAME
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 10. QR CODE PLAYER INVITATION MODAL                       -->
+  <!-- ========================================================= -->
+  <div id="qrInviteModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="kawaii-card max-w-md w-full p-6 text-center border-4 border-sky-400">
+      <div class="flex items-center justify-between mb-2">
+        <span class="px-3 py-0.5 rounded-full text-xs font-extrabold bg-sky-100 text-sky-800">📲 Undangan Pemain</span>
+        <button onclick="closeQrInviteModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">
+          ✕
+        </button>
+      </div>
+      <h2 class="text-xl sm:text-2xl font-extrabold text-purple-950 mb-1">Scan QR untuk Bermain!</h2>
+      <p class="text-xs font-semibold text-slate-600 mb-3">
+        Arahkan kamera HP pemain/siswa ke QR Code ini untuk langsung membuka game dan memilih kelompoknya.
+      </p>
+
+      <!-- QR Code Canvas Render Box -->
+      <div class="bg-white p-4 rounded-3xl border-4 border-dashed border-pink-300 inline-flex flex-col items-center justify-center shadow-inner mb-3">
+        <div id="qrCodeContainer" class="flex items-center justify-center"></div>
+        <div id="qrSessionCaption" class="mt-2 text-xs font-extrabold text-purple-900">
+          LEDGER SUS • Sesi Kelas
+        </div>
+      </div>
+
+      <!-- Optional Group Pre-select & Host Link Input -->
+      <div class="space-y-2 text-left mb-4">
+        <div>
+          <label class="block text-[11px] font-extrabold text-purple-800 mb-0.5">🔗 Tautan Game (Otomatis atau tempel link hosting Anda):</label>
+          <input id="qrTargetUrlInput" type="url" oninput="regenerateQrCode()"
+            class="w-full bg-sky-50 border-2 border-sky-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-extrabold text-purple-800 mb-0.5">🏷️ Arahkan Otomatis ke Kelompok Tertentu (Opsional):</label>
+          <select id="qrGroupFilterSelect" onchange="regenerateQrCode()"
+            class="w-full bg-white border-2 border-pink-200 rounded-xl px-3 py-1.5 text-xs font-bold text-purple-900 outline-none">
+            <option value="">Semua Kelompok (Pemain memilih sendiri)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button onclick="copyGameInviteLink()" class="kawaii-btn flex-1 py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 border-purple-400 text-purple-900 font-bold text-xs flex items-center justify-center gap-1.5">
+          <span>📋</span> Salin Link
+        </button>
+        <button onclick="downloadQrCodePng()" class="kawaii-btn flex-1 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-500 border-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+          <span>⬇️</span> Unduh QR PNG
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT GAME ENGINE, CHIBI RENDERER & ACCOUNTING BANK  -->
+  <!-- ========================================================= -->
+  <script>
+    /*************************************************************************
+     * 1. SOUND ENGINE (WEB AUDIO API - NO EXTERNAL FILES)
+     *************************************************************************/
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(820, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'coin') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(987.77, now); // B5
+          osc.frequency.setValueAtTime(1318.51, now + 0.09); // E6
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(140, now + 0.25);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else if (type === 'alarm') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(440, now + 0.15);
+          osc.frequency.setValueAtTime(660, now + 0.3);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } else if (type === 'win') {
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'triangle';
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.frequency.setValueAtTime(freq, now + idx * 0.11);
+            g.gain.setValueAtTime(0.16, now + idx * 0.11);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.35);
+            o.start(now + idx * 0.11);
+            o.stop(now + idx * 0.11 + 0.35);
+          });
+        }
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundToggleLobby').textContent = icon;
+      document.getElementById('soundToggleGame').textContent = icon;
+      if (soundEnabled) playSound('click');
+    }
+
+    function showToast(msg, variant = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-purple-900/95 text-white border-pink-400',
+        success: 'bg-emerald-600/95 text-white border-emerald-200',
+        warn: 'bg-amber-500/95 text-white border-yellow-200',
+        danger: 'bg-rose-600/95 text-white border-rose-200'
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border-2 shadow-xl text-xs sm:text-sm font-bold text-center transition-all transform ${colors[variant] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 250);
+      }, 2600);
+    }
+
+    /*************************************************************************
+     * 2. CHIBI CHARACTER DATA & KAWAII CANVAS RENDERER (12 SPECIES)
+     *************************************************************************/
+    const CHIBI_SPECIES = [
+      { id: 'boba', name: 'Chibi Boba', emoji: '🧋' },
+      { id: 'bunny', name: 'Chibi Bunny', emoji: '🐰' },
+      { id: 'cat', name: 'Chibi Cat', emoji: '🐱' },
+      { id: 'bear', name: 'Chibi Bear', emoji: '🐻' },
+      { id: 'dino', name: 'Chibi Dino', emoji: '🦖' },
+      { id: 'fox', name: 'Chibi Fox', emoji: '🦊' },
+      { id: 'panda', name: 'Chibi Panda', emoji: '🐼' },
+      { id: 'koala', name: 'Chibi Koala', emoji: '🐨' },
+      { id: 'duck', name: 'Chibi Duck', emoji: '🐥' },
+      { id: 'penguin', name: 'Chibi Penguin', emoji: '🐧' },
+      { id: 'hamster', name: 'Chibi Hamster', emoji: '🐹' },
+      { id: 'unicorn', name: 'Chibi Unicorn', emoji: '🦄' }
+    ];
+
+    const CHIBI_COLORS = [
+      { id: 'strawberry', name: 'Pink Stroberi', main: '#FF85B3', dark: '#E05288', light: '#FFC2D9' },
+      { id: 'lavender', name: 'Ungu Taro', main: '#B388EB', dark: '#845EC2', light: '#E0C3FC' },
+      { id: 'mint', name: 'Mint Matcha', main: '#5CE1E6', dark: '#27A5AA', light: '#BDF7F9' },
+      { id: 'lemon', name: 'Kuning Yuzu', main: '#FFD166', dark: '#D9A426', light: '#FFF0B3' },
+      { id: 'peach', name: 'Peach Sorbet', main: '#FF9E7D', dark: '#D96B48', light: '#FFD4C4' },
+      { id: 'sky', name: 'Biru Langit', main: '#72C2FF', dark: '#3B8ED1', light: '#C7E6FF' },
+      { id: 'choco', name: 'Cokelat Milo', main: '#C68B59', dark: '#8C582B', light: '#EAD2AC' },
+      { id: 'cream', name: 'Putih Susu', main: '#F4F1DE', dark: '#BDB79B', light: '#FFFFFF' }
+    ];
+
+    const CHIBI_ACCESSORIES = [
+      { id: 'none', name: 'Polos', icon: '✨' },
+      { id: 'grad', name: 'Topi Wisuda', icon: '🎓' },
+      { id: 'ribbon', name: 'Pita Pink', icon: '🎀' },
+      { id: 'glasses', name: 'Kacamata', icon: '👓' },
+      { id: 'crown', name: 'Mahkota', icon: '👑' },
+      { id: 'headphone', name: 'Headphone', icon: '🎧' },
+      { id: 'sprout', name: 'Daun Imut', icon: '🌱' }
+    ];
+
+    let playerCustomization = {
+      species: 'boba',
+      color: 'strawberry',
+      accessory: 'grad'
+    };
+
+    /**
+     * Draws an expressive, super-cute chibi character on any 2D Canvas
+     */
+    function drawChibiCharacter(ctx, x, y, scale, config, state = {}) {
+      const colorObj = CHIBI_COLORS.find(c => c.id === config.color) || CHIBI_COLORS[0];
+      const bounce = state.moving ? Math.abs(Math.sin((state.walkPhase || 0) * 8)) * 5 : Math.sin(Date.now() / 350) * 2;
+      const facing = state.facing || 1; // 1 right, -1 left
+      const isFrozen = state.frozen || false;
+
+      ctx.save();
+      ctx.translate(x, y - bounce * scale);
+      ctx.scale(scale, scale);
+
+      // Ground Shadow
+      ctx.save();
+      ctx.translate(0, bounce);
+      ctx.fillStyle = 'rgba(51, 41, 64, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, 28, 20, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (isFrozen) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      // Backpack (Among Us signature cute rounded pack)
+      ctx.fillStyle = colorObj.dark;
+      ctx.strokeStyle = '#332940';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(facing === 1 ? -24 : 10, -4, 14, 24, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute Little Feet (Animated walking)
+      const leftFootY = state.moving ? Math.sin((state.walkPhase || 0) * 8) * 3.5 : 0;
+      const rightFootY = state.moving ? -Math.sin((state.walkPhase || 0) * 8) * 3.5 : 0;
+
+      ctx.fillStyle = colorObj.dark;
+      ctx.beginPath();
+      ctx.roundRect(-13, 18 + leftFootY, 10, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.roundRect(3, 18 + rightFootY, 10, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chibi Bean Body
+      ctx.fillStyle = colorObj.main;
+      ctx.beginPath();
+      ctx.roundRect(-19, -24, 38, 46, 19);
+      ctx.fill();
+      ctx.stroke();
+
+      // Belly Highlight
+      ctx.fillStyle = colorObj.light;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 11, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Species Ears / Features
+      drawSpeciesFeatures(ctx, config.species, colorObj);
+
+      // Cute Kawaii Face (Big sparkling eyes + rosy cheeks + tiny smile)
+      const eyeOffsetX = facing * 3;
+      // Left & Right Eyes
+      [-8 + eyeOffsetX, 8 + eyeOffsetX].forEach(ex => {
+        ctx.fillStyle = '#2B1E38';
+        ctx.beginPath();
+        ctx.arc(ex, -7, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eye Sparkle
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(ex - 1.3, -8.5, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Rosy Cheeks
+      ctx.fillStyle = 'rgba(255, 105, 155, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-12 + eyeOffsetX, -1.5, 3.8, 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(12 + eyeOffsetX, -1.5, 3.8, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute Cat/Chibi Mouth
+      ctx.strokeStyle = '#332940';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (state.shocked) {
+        ctx.arc(eyeOffsetX, -1, 3, 0, Math.PI * 2);
+      } else {
+        ctx.arc(eyeOffsetX - 2, -2.5, 2.2, 0, Math.PI);
+        ctx.arc(eyeOffsetX + 2, -2.5, 2.2, 0, Math.PI);
+      }
+      ctx.stroke();
+
+      // Accessories
+      drawAccessory(ctx, config.accessory, eyeOffsetX);
+
+      // Frozen Ice Block Effect
+      if (isFrozen) {
+        ctx.fillStyle = 'rgba(165, 243, 252, 0.55)';
+        ctx.strokeStyle = '#06B6D4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-24, -28, 48, 58, 10);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawSpeciesFeatures(ctx, species, colorObj) {
+      ctx.strokeStyle = '#332940';
+      ctx.lineWidth = 2.2;
+      ctx.fillStyle = colorObj.main;
+
+      if (species === 'bunny') {
+        [-9, 9].forEach(ex => {
+          ctx.fillStyle = colorObj.main;
+          ctx.beginPath();
+          ctx.ellipse(ex, -33, 5, 12, ex < 0 ? -0.15 : 0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#FFB3C6';
+          ctx.beginPath();
+          ctx.ellipse(ex, -33, 2.5, 8, ex < 0 ? -0.15 : 0.15, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (species === 'cat' || species === 'fox') {
+        [-12, 12].forEach(ex => {
+          ctx.fillStyle = species === 'fox' ? '#FF7B00' : colorObj.main;
+          ctx.beginPath();
+          ctx.moveTo(ex - 6, -20);
+          ctx.lineTo(ex, -34);
+          ctx.lineTo(ex + 6, -20);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+      } else if (species === 'bear' || species === 'panda' || species === 'koala' || species === 'hamster') {
+        [-14, 14].forEach(ex => {
+          ctx.fillStyle = species === 'panda' ? '#2B1E38' : colorObj.dark;
+          ctx.beginPath();
+          ctx.arc(ex, -22, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      } else if (species === 'dino') {
+        ctx.fillStyle = '#00F5D4';
+        [-8, 0, 8].forEach(sx => {
+          ctx.beginPath();
+          ctx.moveTo(sx - 4, -23);
+          ctx.lineTo(sx, -31);
+          ctx.lineTo(sx + 4, -23);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+      } else if (species === 'unicorn') {
+        ctx.fillStyle = '#FEE440';
+        ctx.beginPath();
+        ctx.moveTo(-4, -23);
+        ctx.lineTo(0, -37);
+        ctx.lineTo(4, -23);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (species === 'boba') {
+        // Boba straw on top
+        ctx.fillStyle = '#FF4D6D';
+        ctx.beginPath();
+        ctx.roundRect(4, -35, 6, 13, 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (species === 'duck' || species === 'penguin') {
+        ctx.fillStyle = '#FF9F1C';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 5, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawAccessory(ctx, acc, offsetX) {
+      ctx.save();
+      ctx.strokeStyle = '#332940';
+      ctx.lineWidth = 2;
+
+      if (acc === 'grad') {
+        ctx.fillStyle = '#2B1E38';
+        ctx.beginPath();
+        ctx.moveTo(-18, -24);
+        ctx.lineTo(0, -31);
+        ctx.lineTo(18, -24);
+        ctx.lineTo(0, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Tassel
+        ctx.strokeStyle = '#FEE440';
+        ctx.beginPath();
+        ctx.moveTo(14, -24);
+        ctx.lineTo(16, -15);
+        ctx.stroke();
+      } else if (acc === 'ribbon') {
+        ctx.fillStyle = '#FF477E';
+        ctx.beginPath();
+        ctx.ellipse(-13, -22, 6, 4, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(-5, -22, 6, 4, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (acc === 'glasses') {
+        ctx.strokeStyle = '#332940';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-8 + offsetX, -7, 6.2, 0, Math.PI * 2);
+        ctx.moveTo(-2 + offsetX, -7);
+        ctx.lineTo(2 + offsetX, -7);
+        ctx.arc(8 + offsetX, -7, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (acc === 'crown') {
+        ctx.fillStyle = '#FEE440';
+        ctx.beginPath();
+        ctx.moveTo(-10, -23);
+        ctx.lineTo(-10, -33);
+        ctx.lineTo(-4, -27);
+        ctx.lineTo(0, -35);
+        ctx.lineTo(4, -27);
+        ctx.lineTo(10, -33);
+        ctx.lineTo(10, -23);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (acc === 'headphone') {
+        ctx.strokeStyle = '#00BBF9';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, -10, 20, Math.PI, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#FF70A6';
+        ctx.fillRect(-23, -14, 6, 12);
+        ctx.fillRect(17, -14, 6, 12);
+      } else if (acc === 'sprout') {
+        ctx.strokeStyle = '#2EC4B6';
+        ctx.beginPath();
+        ctx.moveTo(0, -24);
+        ctx.lineTo(0, -33);
+        ctx.stroke();
+        ctx.fillStyle = '#2EC4B6';
+        ctx.beginPath();
+        ctx.ellipse(-5, -33, 5, 3, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(5, -33, 5, 3, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /*************************************************************************
+     * 3. LOBBY UI & CUSTOMIZATION INITIALIZATION
+     *************************************************************************/
+    let selectedMode = 'solo';
+    let passPlayCount = 2;
+    let passPlayNames = ['Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4'];
+    let classroomCode = 'AKT-' + Math.floor(1000 + Math.random() * 9000);
+    let selectedTeam = 'Kelompok 1 - Debit 💎';
+
+    /*************************************************************************
+     * CREATOR / ADMIN CONFIGURATION & STORAGE ENGINE
+     *************************************************************************/
+    const ADMIN_STORAGE_KEY = 'ledger_sus_creator_config_v1';
+    const DEFAULT_ADMIN_CONFIG = {
+      pin: '123456',
+      pinChanged: false,
+      logoDataUrl: '',
+      gameTitle: 'LEDGER SUS',
+      classBadge: 'EDISI AKUNTANSI',
+      subtitle: 'Chibi Accounting Mystery • SMA / SMK / Mahasiswa',
+      lockDifficulty: false,
+      lockedDifficultyValue: 'menengah',
+      requireGroup: true,
+      groups: [
+        { id: 'grp_1', name: 'Kelompok 1 - Tim Debit 💎', members: 'Ketua & Anggota 1' },
+        { id: 'grp_2', name: 'Kelompok 2 - Tim Kredit 🌟', members: 'Ketua & Anggota 2' },
+        { id: 'grp_3', name: 'Kelompok 3 - Tim Neraca ⚖️', members: 'Ketua & Anggota 3' },
+        { id: 'grp_4', name: 'Kelompok 4 - Tim Auditor 🔍', members: 'Ketua & Anggota 4' }
+      ],
+      customQuestions: []
+    };
+
+    let adminConfig = loadAdminConfig();
+    let selectedPlayerGroupId = adminConfig.groups[0]?.id || '';
+
+    function loadAdminConfig() {
+      try {
+        const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...DEFAULT_ADMIN_CONFIG, ...parsed };
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_ADMIN_CONFIG));
+    }
+
+    function persistAdminConfig() {
+      try {
+        localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(adminConfig));
+      } catch (e) {
+        showToast('Penyimpanan penuh. Gunakan URL gambar jika logo terlalu besar.', 'warn');
+      }
+    }
+
+    function applyAdminConfigToUI() {
+      // Title & Badge
+      document.getElementById('mainGameTitleDisplay').textContent = adminConfig.gameTitle || 'LEDGER SUS';
+      document.getElementById('customClassBadge').textContent = adminConfig.classBadge || 'EDISI AKUNTANSI';
+      document.getElementById('mainGameSubtitleDisplay').textContent = adminConfig.subtitle || 'Chibi Accounting Mystery • SMA / SMK / Mahasiswa';
+
+      // Custom Logo on Header & Certificate
+      const logoImg = document.getElementById('customLogoImg');
+      const defaultEmoji = document.getElementById('defaultLogoEmoji');
+      const certLogoHolder = document.getElementById('certLogoHolder');
+
+      if (adminConfig.logoDataUrl) {
+        logoImg.src = adminConfig.logoDataUrl;
+        logoImg.classList.remove('hidden');
+        defaultEmoji.classList.add('hidden');
+        certLogoHolder.innerHTML = `<img src="${adminConfig.logoDataUrl}" alt="Logo" class="w-full h-full object-cover" />`;
+      } else {
+        logoImg.classList.add('hidden');
+        defaultEmoji.classList.remove('hidden');
+        certLogoHolder.textContent = '📒';
+      }
+
+      // Difficulty Lock
+      const diffSelect = document.getElementById('difficultySelect');
+      const lockBadge = document.getElementById('difficultyLockBadge');
+      if (adminConfig.lockDifficulty) {
+        diffSelect.value = adminConfig.lockedDifficultyValue || diffSelect.value;
+        diffSelect.disabled = true;
+        lockBadge.classList.remove('hidden');
+      } else {
+        diffSelect.disabled = false;
+        lockBadge.classList.add('hidden');
+      }
+
+      // Populate Group Dropdown for Players
+      const groupSelect = document.getElementById('playerGroupSelect');
+      if (groupSelect) {
+        const options = [];
+        if (!adminConfig.requireGroup) {
+          options.push(`<option value="">-- Tanpa Kelompok (Individu Bebas) --</option>`);
+        }
+        adminConfig.groups.forEach(g => {
+          options.push(`<option value="${g.id}" ${g.id === selectedPlayerGroupId ? 'selected' : ''}>${g.name}${g.members ? ` (${g.members})` : ''}</option>`);
+        });
+        groupSelect.innerHTML = options.join('');
+        if (!selectedPlayerGroupId && adminConfig.groups.length > 0 && adminConfig.requireGroup) {
+          selectedPlayerGroupId = adminConfig.groups[0].id;
+        }
+      }
+
+      // Inject custom questions into ACCOUNTING_TASKS if not already added
+      if (Array.isArray(adminConfig.customQuestions)) {
+        adminConfig.customQuestions.forEach(cq => {
+          if (!ACCOUNTING_TASKS.some(t => t.id === cq.id)) {
+            ACCOUNTING_TASKS.push(cq);
+          }
+        });
+      }
+
+      if (adminConfig.groups.length > 0) {
+        selectedTeam = adminConfig.groups[0].name;
+      }
+    }
+
+    function handleLogoLoadError() {
+      document.getElementById('customLogoImg').classList.add('hidden');
+      document.getElementById('defaultLogoEmoji').classList.remove('hidden');
+    }
+
+    function onPlayerSelectGroup(grpId) {
+      playSound('click');
+      selectedPlayerGroupId = grpId;
+      const grp = adminConfig.groups.find(g => g.id === grpId);
+      if (grp) {
+        selectedTeam = grp.name;
+      }
+    }
+
+    function getSelectedPlayerGroupObj() {
+      return adminConfig.groups.find(g => g.id === selectedPlayerGroupId) || null;
+    }
+
+    // --- Admin Authentication & Panel Functions ---
+    function openAdminAuthModal() {
+      playSound('click');
+      document.getElementById('adminPinInput').value = '';
+      const hint = document.getElementById('adminPinHintText');
+      if (adminConfig.pinChanged) {
+        hint.textContent = '🔒 Masukkan PIN rahasia yang telah Anda atur.';
+      } else {
+        hint.innerHTML = '💡 PIN Default Awal: <span class="font-extrabold">123456</span> (Segera ubah di dalam panel)';
+      }
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
+    }
+
+    function closeAdminAuthModal() {
+      playSound('click');
+      document.getElementById('adminAuthModal').classList.add('hidden');
+    }
+
+    function verifyAdminPin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('adminPinInput').value.trim();
+      if (entered === adminConfig.pin) {
+        playSound('coin');
+        closeAdminAuthModal();
+        openAdminPanel();
+      } else {
+        playSound('wrong');
+        showToast('❌ PIN Salah! Akses pengeditan ditolak.', 'danger');
+      }
+    }
+
+    function openAdminPanel() {
+      document.getElementById('adminTitleInput').value = adminConfig.gameTitle;
+      document.getElementById('adminBadgeInput').value = adminConfig.classBadge;
+      document.getElementById('adminSubtitleInput').value = adminConfig.subtitle;
+      document.getElementById('adminLogoUrlInput').value = adminConfig.logoDataUrl.startsWith('http') ? adminConfig.logoDataUrl : '';
+      document.getElementById('adminLockDifficultyChk').checked = !!adminConfig.lockDifficulty;
+      document.getElementById('adminRequireGroupChk').checked = !!adminConfig.requireGroup;
+      document.getElementById('adminNewPinInput').value = '';
+
+      updateAdminLogoPreview();
+      renderAdminGroupList();
+      document.getElementById('adminPanelModal').classList.remove('hidden');
+    }
+
+    function closeAdminPanel() {
+      playSound('click');
+      document.getElementById('adminPanelModal').classList.add('hidden');
+    }
+
+    function updateAdminLogoPreview() {
+      const box = document.getElementById('adminLogoPreviewBox');
+      if (adminConfig.logoDataUrl) {
+        box.innerHTML = `<img src="${adminConfig.logoDataUrl}" alt="Preview Logo" class="w-full h-full object-cover" />`;
+      } else {
+        box.textContent = '📒';
+      }
+    }
+
+    function handleLogoFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        // Resize image via offscreen canvas so localStorage stays lightweight
+        const img = new Image();
+        img.onload = function () {
+          const c = document.createElement('canvas');
+          const size = 160;
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, size, size);
+          adminConfig.logoDataUrl = c.toDataURL('image/png', 0.85);
+          updateAdminLogoPreview();
+          showToast('✅ Logo berhasil dimuat! Klik Simpan untuk menerapkan.', 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyLogoUrlFromInput(url) {
+      adminConfig.logoDataUrl = url.trim();
+      updateAdminLogoPreview();
+    }
+
+    function resetAdminLogo() {
+      playSound('click');
+      adminConfig.logoDataUrl = '';
+      document.getElementById('adminLogoUrlInput').value = '';
+      updateAdminLogoPreview();
+    }
+
+    function renderAdminGroupList() {
+      const container = document.getElementById('adminGroupListContainer');
+      document.getElementById('adminGroupCountBadge').textContent = `${adminConfig.groups.length} Kelompok`;
+      if (adminConfig.groups.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-3">Belum ada kelompok. Tambahkan di atas!</div>`;
+        return;
+      }
+      container.innerHTML = adminConfig.groups.map((g, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-emerald-200 text-xs">
+          <div class="min-w-0 flex-1">
+            <div class="font-extrabold text-purple-950 truncate">${idx + 1}. ${g.name}</div>
+            ${g.members ? `<div class="text-[11px] text-slate-500 truncate">Anggota: ${g.members}</div>` : ''}
+          </div>
+          <button type="button" onclick="removeAdminGroup('${g.id}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px]">
+            Hapus
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addAdminGroup() {
+      const nameInput = document.getElementById('newGroupNameInput');
+      const memInput = document.getElementById('newGroupMembersInput');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('Masukkan nama kelompok terlebih dahulu!', 'warn');
+        return;
+      }
+      playSound('click');
+      adminConfig.groups.push({
+        id: 'grp_' + Date.now(),
+        name,
+        members: memInput.value.trim()
+      });
+      nameInput.value = '';
+      memInput.value = '';
+      renderAdminGroupList();
+    }
+
+    function removeAdminGroup(id) {
+      playSound('click');
+      adminConfig.groups = adminConfig.groups.filter(g => g.id !== id);
+      renderAdminGroupList();
+    }
+
+    function updateCreatorPin() {
+      const newPin = document.getElementById('adminNewPinInput').value.trim();
+      if (newPin.length < 4) {
+        showToast('PIN baru minimal 4 angka/karakter!', 'warn');
+        return;
+      }
+      adminConfig.pin = newPin;
+      adminConfig.pinChanged = true;
+      persistAdminConfig();
+      document.getElementById('adminNewPinInput').value = '';
+      playSound('coin');
+      showToast('🔐 PIN Pembuat berhasil diperbarui!', 'success');
+    }
+
+    function addCustomAccountingQuestion() {
+      const story = document.getElementById('customQStory').value.trim();
+      const correct = document.getElementById('customQCorrect').value.trim();
+      const wrong = document.getElementById('customQWrong').value.trim();
+      if (!story || !correct || !wrong) {
+        showToast('Isi studi kasus, jawaban benar, dan pengecoh!', 'warn');
+        return;
+      }
+      playSound('coin');
+      const newQ = {
+        id: 'custom_' + Date.now(),
+        room: 'ruang_jurnal',
+        topic: 'Soal Khusus Pembuat',
+        title: 'Analisis Transaksi Kelas',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'multiple_choice',
+        story,
+        question: 'Pilih pencatatan / analisis akuntansi yang paling tepat:',
+        options: [correct, wrong, 'Tidak ada pengaruh pada laporan keuangan', 'Dicatat pada akun Prive Pemilik'],
+        correctIndex: 0,
+        explanation: `Jawaban tepat sesuai instruksi pembuat soal: ${correct}`
+      };
+      adminConfig.customQuestions.push(newQ);
+      ACCOUNTING_TASKS.push(newQ);
+      document.getElementById('customQStory').value = '';
+      document.getElementById('customQCorrect').value = '';
+      document.getElementById('customQWrong').value = '';
+      showToast('✅ Soal khusus berhasil ditambahkan ke Ruang Jurnal!', 'success');
+    }
+
+    function saveAllAdminSettings() {
+      playSound('coin');
+      adminConfig.gameTitle = document.getElementById('adminTitleInput').value.trim() || 'LEDGER SUS';
+      adminConfig.classBadge = document.getElementById('adminBadgeInput').value.trim() || 'EDISI AKUNTANSI';
+      adminConfig.subtitle = document.getElementById('adminSubtitleInput').value.trim() || 'Chibi Accounting Mystery';
+      adminConfig.lockDifficulty = document.getElementById('adminLockDifficultyChk').checked;
+      adminConfig.lockedDifficultyValue = document.getElementById('difficultySelect').value;
+      adminConfig.requireGroup = document.getElementById('adminRequireGroupChk').checked;
+
+      persistAdminConfig();
+      applyAdminConfigToUI();
+      selectGameMode(selectedMode);
+      closeAdminPanel();
+      showToast('🎉 Pengaturan Logo & Kelompok berhasil disimpan!', 'success');
+    }
+
+    // --- QR Code Invitation Generator ---
+    function openQrInviteModal() {
+      playSound('click');
+      const baseUrl = window.location.href.split('?')[0];
+      const urlInput = document.getElementById('qrTargetUrlInput');
+      if (!urlInput.value) {
+        urlInput.value = baseUrl;
+      }
+
+      const grpFilter = document.getElementById('qrGroupFilterSelect');
+      grpFilter.innerHTML = `<option value="">Semua Kelompok (Pemain memilih sendiri)</option>` +
+        adminConfig.groups.map(g => `<option value="${encodeURIComponent(g.name)}">${g.name}</option>`).join('');
+
+      regenerateQrCode();
+      document.getElementById('qrInviteModal').classList.remove('hidden');
+    }
+
+    function closeQrInviteModal() {
+      playSound('click');
+      document.getElementById('qrInviteModal').classList.add('hidden');
+    }
+
+    function buildInviteUrl() {
+      const rawBase = (document.getElementById('qrTargetUrlInput').value || window.location.href.split('?')[0]).trim();
+      const grpParam = document.getElementById('qrGroupFilterSelect').value;
+      const sep = rawBase.includes('?') ? '&' : '?';
+      return grpParam
+        ? `${rawBase}${sep}sesi=${encodeURIComponent(classroomCode)}&kelompok=${grpParam}`
+        : `${rawBase}${sep}sesi=${encodeURIComponent(classroomCode)}`;
+    }
+
+    function regenerateQrCode() {
+      const container = document.getElementById('qrCodeContainer');
+      container.innerHTML = '';
+      const inviteUrl = buildInviteUrl();
+      document.getElementById('qrSessionCaption').textContent = `${adminConfig.gameTitle} • Kode: ${classroomCode}`;
+
+      try {
+        new QRCode(container, {
+          text: inviteUrl,
+          width: 196,
+          height: 196,
+          colorDark: '#332940',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (e) {
+        container.innerHTML = `<div class="p-4 text-xs font-bold text-rose-600">Gagal memuat QR. Gunakan tombol Salin Link di bawah.</div>`;
+      }
+    }
+
+    function copyGameInviteLink() {
+      const link = buildInviteUrl();
+      const tempInput = document.createElement('input');
+      tempInput.value = link;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      playSound('coin');
+      showToast('📋 Tautan undangan game berhasil disalin!', 'success');
+    }
+
+    function downloadQrCodePng() {
+      const container = document.getElementById('qrCodeContainer');
+      const canvas = container.querySelector('canvas');
+      const img = container.querySelector('img');
+      let dataUrl = '';
+      if (canvas) {
+        dataUrl = canvas.toDataURL('image/png');
+      } else if (img && img.src) {
+        dataUrl = img.src;
+      }
+      if (!dataUrl) {
+        showToast('QR Code belum siap diunduh.', 'warn');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `QR_${adminConfig.gameTitle.replace(/\s+/g, '_')}_${classroomCode}.png`;
+      a.click();
+      playSound('coin');
+      showToast('⬇️ QR Code PNG berhasil diunduh!', 'success');
+    }
+
+    function applyUrlInviteParams() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const sesi = params.get('sesi');
+        const kel = params.get('kelompok');
+        if (sesi) {
+          classroomCode = sesi;
+        }
+        if (kel) {
+          const decodedKel = decodeURIComponent(kel);
+          let found = adminConfig.groups.find(g => g.name === decodedKel);
+          if (!found) {
+            found = { id: 'grp_url_' + Date.now(), name: decodedKel, members: '' };
+            adminConfig.groups.push(found);
+          }
+          selectedPlayerGroupId = found.id;
+          selectedTeam = found.name;
+          showToast(`🎀 Bergabung otomatis ke ${found.name}!`, 'success');
+        }
+      } catch (e) {}
+    }
+
+    function initLobbyUI() {
+      // Populate Species
+      const speciesGrid = document.getElementById('speciesGrid');
+      speciesGrid.innerHTML = CHIBI_SPECIES.map(sp => `
+        <button onclick="setChibiSpecies('${sp.id}')" id="spBtn-${sp.id}"
+          class="p-1.5 rounded-xl border-2 text-center transition flex flex-col items-center justify-center ${playerCustomization.species === sp.id ? 'bg-pink-100 border-pink-500 scale-105' : 'bg-white border-purple-100 hover:border-pink-300'}"
+          title="${sp.name}">
+          <span class="text-lg leading-none">${sp.emoji}</span>
+          <span class="text-[9px] font-bold text-purple-900 truncate w-full mt-0.5">${sp.name.replace('Chibi ', '')}</span>
+        </button>
+      `).join('');
+
+      // Populate Colors
+      const colorGrid = document.getElementById('colorGrid');
+      colorGrid.innerHTML = CHIBI_COLORS.map(col => `
+        <button onclick="setChibiColor('${col.id}')" id="colBtn-${col.id}"
+          class="w-7 h-7 rounded-full border-2 transition transform ${playerCustomization.color === col.id ? 'scale-125 border-purple-900 ring-2 ring-pink-400' : 'border-white shadow'}"
+          style="background-color: ${col.main}" title="${col.name}">
+        </button>
+      `).join('');
+
+      // Populate Accessories
+      const accGrid = document.getElementById('accessoryGrid');
+      accGrid.innerHTML = CHIBI_ACCESSORIES.map(acc => `
+        <button onclick="setChibiAccessory('${acc.id}')" id="accBtn-${acc.id}"
+          class="px-2 py-1.5 rounded-xl border-2 text-xs font-bold transition flex items-center justify-center gap-1 ${playerCustomization.accessory === acc.id ? 'bg-purple-100 border-purple-500 text-purple-900' : 'bg-white border-purple-100 text-slate-600 hover:border-purple-300'}">
+          <span>${acc.icon}</span>
+          <span class="truncate text-[10px]">${acc.name}</span>
+        </button>
+      `).join('');
+
+      applyAdminConfigToUI();
+      selectGameMode(selectedMode);
+      requestAnimationFrame(animateLobbyPreview);
+    }
+
+    function setChibiSpecies(id) {
+      playSound('click');
+      playerCustomization.species = id;
+      const sp = CHIBI_SPECIES.find(s => s.id === id);
+      document.getElementById('previewBadge').textContent = sp ? sp.name : 'Chibi';
+      initLobbyUI();
+    }
+
+    function setChibiColor(id) {
+      playSound('click');
+      playerCustomization.color = id;
+      initLobbyUI();
+    }
+
+    function setChibiAccessory(id) {
+      playSound('click');
+      playerCustomization.accessory = id;
+      initLobbyUI();
+    }
+
+    function randomizeChibi() {
+      playSound('coin');
+      const sp = CHIBI_SPECIES[Math.floor(Math.random() * CHIBI_SPECIES.length)];
+      const col = CHIBI_COLORS[Math.floor(Math.random() * CHIBI_COLORS.length)];
+      const acc = CHIBI_ACCESSORIES[Math.floor(Math.random() * CHIBI_ACCESSORIES.length)];
+      playerCustomization = { species: sp.id, color: col.id, accessory: acc.id };
+      document.getElementById('previewBadge').textContent = sp.name;
+      initLobbyUI();
+    }
+
+    function animateLobbyPreview() {
+      const canvas = document.getElementById('chibiPreviewCanvas');
+      if (canvas && !document.getElementById('lobbyScreen').classList.contains('hidden')) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawChibiCharacter(ctx, canvas.width / 2, canvas.height / 2 + 12, 2.05, playerCustomization, { moving: false });
+      }
+      requestAnimationFrame(animateLobbyPreview);
+    }
+
+    function selectGameMode(mode) {
+      playSound('click');
+      selectedMode = mode;
+      ['solo', 'passplay', 'classroom'].forEach(m => {
+        const btn = document.getElementById(`modeBtn-${m}`);
+        if (m === mode) {
+          btn.className = 'mode-tab p-3 rounded-2xl border-2 text-left transition bg-pink-50 border-pink-500 shadow-sm';
+        } else {
+          btn.className = 'mode-tab p-3 rounded-2xl border-2 text-left transition bg-white border-purple-200 hover:border-pink-300';
+        }
+      });
+
+      const panel = document.getElementById('modeConfigPanel');
+      if (mode === 'solo') {
+        panel.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-sm text-purple-900">🤖 Mode Individu (Solo vs 6 Bot AI)</div>
+              <p class="text-xs text-slate-600 mt-0.5">Kamu bermain bersama 6 bot chibi lucu yang berjalan di kantor akuntansi, mengerjakan pembukuan, dan berdiskusi saat rapat darurat!</p>
+            </div>
+            <div class="shrink-0">
+              <label class="block text-[11px] font-bold text-purple-800 mb-1">Preferensi Peran:</label>
+              <select id="soloRolePref" class="text-xs font-bold bg-white border-2 border-purple-300 rounded-xl px-2.5 py-1.5 text-purple-900 outline-none">
+                <option value="random">🎲 Acak (Seru!)</option>
+                <option value="crewmate">😇 Akuntan Jujur</option>
+                <option value="impostor">😈 Auditor Korup (Impostor)</option>
+              </select>
+            </div>
+          </div>
+        `;
+      } else if (mode === 'passplay') {
+        panel.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="font-extrabold text-sm text-purple-900">👯‍♀️ Berkelompok (Pass & Play 1 Perangkat)</div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-purple-800">Jumlah Pemain:</span>
+                <select onchange="updatePassPlayCount(this.value)" class="text-xs font-bold bg-white border-2 border-pink-300 rounded-lg px-2 py-1">
+                  <option value="2" ${passPlayCount == 2 ? 'selected' : ''}>2 Pemain + 4 Bot</option>
+                  <option value="3" ${passPlayCount == 3 ? 'selected' : ''}>3 Pemain + 3 Bot</option>
+                  <option value="4" ${passPlayCount == 4 ? 'selected' : ''}>4 Pemain + 2 Bot</option>
+                </select>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 mb-2">Setiap teman akan melihat kartu peran rahasia secara bergantian sebelum bermain dan berdiskusi bersama!</p>
+            <div class="grid grid-cols-2 gap-2">
+              ${Array.from({ length: passPlayCount }).map((_, idx) => `
+                <input type="text" value="${idx === 0 ? (document.getElementById('playerNameInput')?.value || 'Pemain 1') : passPlayNames[idx]}"
+                  onchange="passPlayNames[${idx}] = this.value"
+                  placeholder="Nama Pemain ${idx + 1}"
+                  class="text-xs font-bold bg-white border border-purple-300 rounded-xl px-2.5 py-1.5 text-purple-900" />
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (mode === 'classroom') {
+        const groupButtons = adminConfig.groups.length > 0
+          ? adminConfig.groups.map(g => `
+              <button type="button" onclick="selectClassroomTeam('${g.id}')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition ${selectedPlayerGroupId === g.id ? 'bg-purple-600 text-white border-purple-800 shadow-sm' : 'bg-white text-purple-800 border-purple-200 hover:border-pink-400'}">
+                ${g.name}
+              </button>
+            `).join('')
+          : `<span class="text-xs text-slate-500">Belum ada kelompok terdaftar.</span>`;
+
+        panel.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-sm text-purple-900">🏫 Mode Tim Kelas / Kelompok Terdaftar</div>
+                <p class="text-xs text-slate-600">Pilih kelompok yang sudah didaftarkan oleh Pembuat Game atau bagikan QR Code kelas!</p>
+              </div>
+              <button type="button" onclick="openQrInviteModal()" class="bg-white hover:bg-sky-50 border-2 border-dashed border-sky-400 px-3 py-1.5 rounded-xl text-center transition">
+                <div class="text-[10px] font-bold text-slate-500">KODE SESI (KLIK QR)</div>
+                <div class="font-display font-extrabold text-base text-pink-600">${classroomCode} 📲</div>
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${groupButtons}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function updatePassPlayCount(val) {
+      passPlayCount = parseInt(val, 10);
+      selectGameMode('passplay');
+    }
+
+    function selectClassroomTeam(groupId) {
+      playSound('click');
+      selectedPlayerGroupId = groupId;
+      const grp = adminConfig.groups.find(g => g.id === groupId);
+      if (grp) selectedTeam = grp.name;
+      applyAdminConfigToUI();
+      selectGameMode('classroom');
+    }
+
+    function openHandbook() {
+      playSound('click');
+      document.getElementById('handbookModal').classList.remove('hidden');
+    }
+
+    function closeHandbook() {
+      playSound('click');
+      document.getElementById('handbookModal').classList.add('hidden');
+    }
+
+    /*************************************************************************
+     * 4. ACCOUNTING QUESTION & INTERACTIVE MINI-TASK BANK (SMA/SMK/MAHASISWA)
+     *************************************************************************/
+    const ACCOUNTING_TASKS = [
+      // 1. PERSAMAAN DASAR AKUNTANSI
+      {
+        id: 'eq_1',
+        room: 'ruang_neraca',
+        topic: 'Persamaan Dasar Akuntansi',
+        title: 'Analisis Transaksi Modal & Kas',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'multiple_choice',
+        story: 'Nona Chibi mendirikan usaha "Boba Kirana" dengan menyetorkan uang tunai Rp15.000.000 dan peralatan senilai Rp5.000.000 sebagai modal awal.',
+        question: 'Bagaimana pengaruh transaksi tersebut terhadap Persamaan Dasar Akuntansi?',
+        options: [
+          'Aset (Kas +Rp15 jt, Peralatan +Rp5 jt) dan Ekuitas (Modal +Rp20 jt)',
+          'Aset (Kas +Rp20 jt) dan Liabilitas (Utang Usaha +Rp20 jt)',
+          'Aset (Kas +Rp15 jt) dan Beban Perlengkapan (+Rp5 jt)',
+          'Liabilitas (+Rp15 jt) dan Ekuitas (+Rp5 jt)'
+        ],
+        correctIndex: 0,
+        explanation: 'Setoran uang tunai dan peralatan menambah kelompok Aset sebesar Rp20.000.000, dan di sisi kanan menambah Ekuitas (Modal Pemilik) sebesar Rp20.000.000. Tetap Balance!'
+      },
+      {
+        id: 'eq_2',
+        room: 'ruang_neraca',
+        topic: 'Persamaan Dasar Akuntansi',
+        title: 'Hitung Nilai Ekuitas Akhir',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'calculator_input',
+        story: 'Pada akhir bulan, CV Pastel Creative memiliki total Aset sebesar Rp85.000.000 dan total Liabilitas (Utang Usaha & Bank) sebesar Rp32.500.000.',
+        question: 'Berapa nilai Ekuitas (Modal) CV Pastel Creative agar Neraca seimbang? (Masukkan angka dalam jutaan, contoh: 52.5)',
+        unitSuffix: 'Juta Rupiah',
+        correctValue: 52.5,
+        explanation: 'Rumus: Aset = Liabilitas + Ekuitas → Ekuitas = Rp85.000.000 - Rp32.500.000 = Rp52.500.000 (52,5 Juta).'
+      },
+      // 2. DEBIT VS KREDIT (SALDO NORMAL)
+      {
+        id: 'dk_1',
+        room: 'brankas_kas',
+        topic: 'Mekanisme Debit & Kredit',
+        title: 'Sortir Saldo Normal Akun',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'debit_credit_sort',
+        story: 'Sistem Brankas Kas butuh verifikasi posisi saldo normal saat akun-akun berikut BERTAMBAH nilainya!',
+        items: [
+          { name: 'Kas & Bank', normal: 'DEBIT' },
+          { name: 'Utang Usaha', normal: 'KREDIT' },
+          { name: 'Pendapatan Jasa', normal: 'KREDIT' },
+          { name: 'Beban Gaji Karyawan', normal: 'DEBIT' },
+          { name: 'Perlengkapan Kantor', normal: 'DEBIT' },
+          { name: 'Modal Pemilik', normal: 'KREDIT' }
+        ],
+        explanation: 'Ingat jembatan keledai: HARTA, BEBAN, PRIVE bertambah di DEBIT. UTANG, MODAL, PENDAPATAN bertambah di KREDIT.'
+      },
+      // 3. JURNAL UMUM
+      {
+        id: 'ju_1',
+        room: 'ruang_jurnal',
+        topic: 'Jurnal Umum Perusahaan Jasa',
+        title: 'Pencatatan Pembelian Kredit',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'multiple_choice',
+        story: 'Tanggal 12 Mei, Studio Foto Chibi membeli perlengkapan studio seharga Rp3.200.000 secara KREDIT kepada Toko Lensa Jaya.',
+        question: 'Jurnal umum yang tepat untuk mencatat transaksi tersebut adalah...',
+        options: [
+          'Perlengkapan (D) Rp3.200.000 | Utang Usaha (K) Rp3.200.000',
+          'Perlengkapan (D) Rp3.200.000 | Kas (K) Rp3.200.000',
+          'Utang Usaha (D) Rp3.200.000 | Perlengkapan (K) Rp3.200.000',
+          'Beban Perlengkapan (D) Rp3.200.000 | Piutang Usaha (K) Rp3.200.000'
+        ],
+        correctIndex: 0,
+        explanation: 'Membeli perlengkapan menambah aset Perlengkapan di Debit, dan karena dilakukan secara kredit (belum dibayar tunai), timbul Utang Usaha di Kredit.'
+      },
+      {
+        id: 'ju_2',
+        room: 'ruang_jurnal',
+        topic: 'Jurnal Umum & Piutang',
+        title: 'Pendapatan Jasa Belum Diterima Tunai',
+        level: ['menengah', 'audit'],
+        type: 'multiple_choice',
+        story: 'Kantor Konsultan Chibi telah menyelesaikan jasa desain laporan keuangan senilai Rp4.500.000, namun klien baru akan membayar bulan depan.',
+        question: 'Ayat jurnal yang benar dicatat oleh bagian akuntansi adalah...',
+        options: [
+          'Piutang Usaha (D) Rp4.500.000 | Pendapatan Jasa (K) Rp4.500.000',
+          'Kas (D) Rp4.500.000 | Pendapatan Jasa (K) Rp4.500.000',
+          'Pendapatan Jasa (D) Rp4.500.000 | Piutang Usaha (K) Rp4.500.000',
+          'Utang Usaha (D) Rp4.500.000 | Kas (K) Rp4.500.000'
+        ],
+        correctIndex: 0,
+        explanation: 'Berdasarkan basis akrual (accrual basis), pendapatan diakui saat jasa selesai diberikan sehingga Piutang Usaha bertambah di Debit dan Pendapatan Jasa bertambah di Kredit.'
+      },
+      // 4. KLASIFIKASI LAPORAN KEUANGAN & PERSEDIAAN
+      {
+        id: 'lk_1',
+        room: 'gudang_persediaan',
+        topic: 'Klasifikasi Laporan Keuangan',
+        title: 'Pisahkan Akun Laba Rugi vs Neraca',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'report_classify',
+        story: 'Dokumen di Gudang Persediaan tercampur! Kelompokkan setiap akun ke laporan keuangan yang tepat.',
+        items: [
+          { name: 'Pendapatan Penjualan', report: 'LABA_RUGI' },
+          { name: 'Persediaan Barang Dagang', report: 'NERACA' },
+          { name: 'Beban Listrik & Air', report: 'LABA_RUGI' },
+          { name: 'Piutang Usaha', report: 'NERACA' },
+          { name: 'Beban Sewa Toko', report: 'LABA_RUGI' }
+        ],
+        explanation: 'Akun Nominal (Pendapatan & Beban) masuk ke Laporan Laba Rugi. Akun Riil (Aset, Liabilitas, Ekuitas termasuk Persediaan & Piutang) masuk ke Neraca.'
+      },
+      // 5. DETEKSI SALAH SAJI (AUDIT)
+      {
+        id: 'au_1',
+        room: 'kafetaria',
+        topic: 'Audit & Deteksi Salah Saji',
+        title: 'Temukan Manipulasi Neraca Saldo!',
+        level: ['dasar', 'menengah', 'audit'],
+        type: 'multiple_choice',
+        story: 'Seorang Auditor Korup mencoba menyembunyikan selisih pada Neraca Saldo berikut:\n• Kas (Debit): Rp10.000.000\n• Peralatan (Debit): Rp15.000.000\n• Utang Usaha (Kredit): Rp7.000.000\n• Modal Awal (Kredit): Rp14.000.000\n• Pendapatan Jasa (Kredit): Rp6.000.000',
+        question: 'Berapa selisih tidak balance yang ditemukan pada Neraca Saldo tersebut?',
+        options: [
+          'Total Debit Rp25 jt vs Total Kredit Rp27 jt (Selisih Rp2.000.000)',
+          'Sudah seimbang (Balance) Rp25.000.000 di kedua sisi',
+          'Total Debit Rp27 jt vs Total Kredit Rp25 jt (Selisih Rp2.000.000)',
+          'Total Debit Rp32 jt vs Total Kredit Rp20 jt (Selisih Rp12.000.000)'
+        ],
+        correctIndex: 0,
+        explanation: 'Total Debit = Kas (10 jt) + Peralatan (15 jt) = Rp25.000.000. Total Kredit = Utang (7 jt) + Modal (14 jt) + Pendapatan (6 jt) = Rp27.000.000. Terdapat selisih Rp2.000.000!'
+      }
+    ];
+
+    // Quick Emergency Sabotage Questions
+    const SABOTAGE_QUESTIONS = [
+      {
+        q: 'DARURAT! Pemilik mengambil uang kas perusahaan untuk keperluan pribadi (Prive) Rp1.000.000. Akun apa yang di-DEBIT?',
+        options: ['Prive Pemilik', 'Kas', 'Modal Pemilik', 'Pendapatan'],
+        ans: 0
+      },
+      {
+        q: 'DARURAT! Jika total Aset Rp50.000.000 dan Modal Rp35.000.000, maka total Utang (Liabilitas) adalah...',
+        options: ['Rp15.000.000', 'Rp85.000.000', 'Rp35.000.000', 'Rp25.000.000'],
+        ans: 0
+      },
+      {
+        q: 'DARURAT! Pembayaran beban gaji karyawan secara tunai akan menyebabkan akun Kas berkurang di sisi...',
+        options: ['Kredit', 'Debit', 'Neraca Saldo', 'Ekuitas'],
+        ans: 0
+      }
+    ];
+
+    /*************************************************************************
+     * 5. OFFICE MAP ARCHITECTURE (5 INTERCONNECTED KAWAII ROOMS)
+     *************************************************************************/
+    const MAP_WIDTH = 1600;
+    const MAP_HEIGHT = 1100;
+
+    const ROOMS = [
+      { id: 'kafetaria', name: 'Kafetaria Meeting', x: 580, y: 380, w: 440, h: 320, color: '#FFE5EC', border: '#FF8FAB', icon: '🧋' },
+      { id: 'ruang_jurnal', name: 'Ruang Jurnal Umum', x: 100, y: 120, w: 380, h: 300, color: '#E0F2FE', border: '#38BDF8', icon: '📒' },
+      { id: 'brankas_kas', name: 'Brankas Kas & Bank', x: 1120, y: 120, w: 380, h: 300, color: '#FEF3C7', border: '#FBBF24', icon: '💰' },
+      { id: 'gudang_persediaan', name: 'Gudang Persediaan', x: 100, y: 660, w: 380, h: 310, color: '#DCFCE7', border: '#4ADE80', icon: '📦' },
+      { id: 'ruang_neraca', name: 'Ruang Neraca & Audit', x: 1120, y: 660, w: 380, h: 310, color: '#F3E8FF', border: '#C084FC', icon: '⚖️' }
+    ];
+
+    // Corridors connecting Cafeteria to all 4 corner departments
+    const CORRIDORS = [
+      { x: 480, y: 240, w: 220, h: 140 },  // Top-left to Center
+      { x: 900, y: 240, w: 220, h: 140 },  // Top-right to Center
+      { x: 480, y: 700, w: 220, h: 140 },  // Bottom-left to Center
+      { x: 900, y: 700, w: 220, h: 140 },  // Bottom-right to Center
+     
